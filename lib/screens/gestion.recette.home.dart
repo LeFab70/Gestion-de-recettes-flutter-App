@@ -1,3 +1,7 @@
+import '../widgets/bottoms.navigation.bar.dart';
+
+import '../widgets/recette.list.dart';
+
 import '../shares/data/categories.dart';
 
 import '../shares/colors/colors.app.dart';
@@ -19,6 +23,28 @@ class _GestionRecetteHomeState extends State<GestionRecetteHome> {
   late final List<Recette> _recettes;
   late Recette _addingRecettte;
 
+  //pour gerer les index d'affichage des differents ecrans à afficher
+
+  int _indexScreen = 0;
+
+  //variable pour gerer les filtres par categorie
+  String _selectedCategory = 'Toutes';
+
+  //function de selectionCategorie
+  void _filterByCategory(String? category) {
+    setState(() {
+      _selectedCategory = category ?? 'Toutes';
+    });
+  }
+
+  //function pour gerer le changement de screen de hom à favorite et vise verca
+  void switchIndex(int index) {
+    setState(() {
+      _indexScreen = index;
+      debugPrint(index.toString());
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -33,12 +59,28 @@ class _GestionRecetteHomeState extends State<GestionRecetteHome> {
   //_formKey permet la gestion de la validation du form et autres opérations
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
+  void resetRecipe(Recette recipe) {
+    recipe = Recette(
+      recetteName: '',
+      recetteDescription: '',
+      recetteCategory: 'Déjeuner',
+    );
+  }
+
   void _addRecette() {
     if (_formKey.currentState!.validate()) {
       _formKey.currentState?.save(); //le formulaire save les data
       //ajouter la recette dans la liste
       setState(() {
-        _recettes.add(_addingRecettte);
+        final Recette newRecipe = Recette(
+          recetteCategory: _addingRecettte.recetteCategory,
+          recetteDescription: _addingRecettte.recetteDescription,
+          recetteName: _addingRecettte.recetteName,
+        );
+        _recettes.add(newRecipe);
+        resetRecipe(
+          _addingRecettte,
+        ); // reinitialiser la recette de base pour les autres enregistrements
         //fermer la fenetre courante et retourner à la fenetre precedente
         Navigator.of(context).pop();
       });
@@ -93,14 +135,15 @@ class _GestionRecetteHomeState extends State<GestionRecetteHome> {
                   "Description",
                   (val) => _addingRecettte.recetteDescription = val!,
                   Icons.description,
-
                 ),
                 const SizedBox(height: 10),
                 _buildDropDownButton(
-                  _addingRecettte.recetteCategory,
-                  'Categorie',
-                  (val) => _addingRecettte.recetteCategory= val!,
-                  (val) => _addingRecettte.recetteCategory = val!,
+                  initialValue: _addingRecettte.recetteCategory,
+                  label: 'Categorie',
+                  itemsList: Categories.categories,
+                  onChanged: (val) =>
+                      setState(() => _addingRecettte.recetteCategory = val!),
+                  onSave: (val) => _addingRecettte.recetteCategory = val!,
                 ),
 
                 const SizedBox(height: 18),
@@ -110,7 +153,7 @@ class _GestionRecetteHomeState extends State<GestionRecetteHome> {
                   child: ElevatedButton(
                     onPressed: _addRecette,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.redAccent,//AppColors.buttonBackground,
+                      backgroundColor: AppColors.buttonBackground,
                       foregroundColor: AppColors.buttonTextColor,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(15),
@@ -159,29 +202,34 @@ class _GestionRecetteHomeState extends State<GestionRecetteHome> {
     );
   }
 
-  Widget _buildDropDownButton(
-    String initialValue,
-    String label,
-    Function(String?) onSave,
-    Function(String?) onChanged,
-  ) {
+  Widget _buildDropDownButton({
+    required String initialValue,
+    required String label,
+    required List<String> itemsList, // On passe la liste en paramètre
+    required Function(String?) onChanged,
+    Function(String?)? onSave, // Optionnel car inutile pour le filtre
+  }) {
     return DropdownButtonFormField<String>(
       initialValue: initialValue,
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: AppColors.textColor),
+        prefixIcon: const Icon(Icons.filter_list),
+        // Un petit icône pour le style
+        labelStyle: const TextStyle(color: AppColors.textColor),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: AppColors.textColor),
+        focusedBorder: OutlineInputBorder(
+          // Changement pour garder le contour
+          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
-      items: Categories.categories
+      items: itemsList
           .map(
             (category) => DropdownMenuItem(
               value: category,
               child: Text(
                 category,
-                style: TextStyle(color: AppColors.textColor),
+                style: const TextStyle(color: AppColors.textColor),
               ),
             ),
           )
@@ -191,12 +239,66 @@ class _GestionRecetteHomeState extends State<GestionRecetteHome> {
     );
   }
 
+  void _toggleFavorite(Recette recette) {
+    setState(() {
+      recette.isFavorite = !recette.isFavorite;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return  Scaffold(
-      appBar: AppBars(onPressed: _showAddRecette,),
-      body: Center(child: Text('Aucunes recettes pour le moment')),
-      floatingActionButton: FloatingButtons(onPressed: _showAddRecette,),
+    List<Recette> filteredRecettes = _recettes.where((r) {
+      bool matchesTab = (_indexScreen == 0) || r.isFavorite; // Filtre onglet
+      bool matchesCategory =
+          (_selectedCategory == 'Toutes') ||
+          (r.recetteCategory == _selectedCategory); // Filtre catégorie
+      return matchesTab && matchesCategory;
+    }).toList();
+    return Scaffold(
+      appBar: AppBars(onPressed: _showAddRecette),
+      body: Column(
+        children: [
+          // Barre de filtre stylisée comme le formulaire
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 12.0,
+            ),
+            child: _buildDropDownButton(
+              label: "Filtrer par catégorie",
+              initialValue: _selectedCategory,
+              itemsList: ['Toutes', ...Categories.categories],
+              // On ajoute "Toutes" ici
+              onChanged: _filterByCategory,
+            ),
+          ),
+          // liste
+          Expanded(
+            child: _indexScreen == 0
+                ? RecetteList(
+                    recettesList: filteredRecettes,
+                    onDeleteFromParent: _deleteRecette,
+                    onToggleFavorisFromParent: _toggleFavorite,
+                  )
+                : //FavoriteListRecipe(),
+                  RecetteList(
+                    recettesList: filteredRecettes
+                        .where((recipe) => recipe.isFavorite)
+                        .toList(),
+                    // parcourir pour avoir les recettes ou favoris est true
+                    onDeleteFromParent: _deleteRecette,
+                    emptyMessage: "Vous n'avez pas encore de favoris ❤️",
+                    //passage de la fonction de toggle pour isfavorite
+                    onToggleFavorisFromParent: _toggleFavorite,
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingButtons(onPressed: _showAddRecette),
+      bottomNavigationBar: BottomsNavigationBar(
+        switchIndex: switchIndex,
+        index: _indexScreen,
+      ),
     );
   }
 }

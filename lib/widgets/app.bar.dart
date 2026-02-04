@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-class AppBars extends StatelessWidget implements PreferredSize {
-  final VoidCallback onPressed;
+// La classe doit implémenter PreferredSizeWidget pour être acceptée dans la propriété appBar d'un Scaffold
+class AppBars extends StatelessWidget implements PreferredSizeWidget {
+  final VoidCallback onPressed; // Callback pour déclencher l'ajout depuis le parent
 
   const AppBars({super.key, required this.onPressed});
 
@@ -9,23 +10,27 @@ class AppBars extends StatelessWidget implements PreferredSize {
   Widget build(BuildContext context) {
     return AppBar(
       toolbarHeight: 70.00,
-      leading: IconButton(onPressed: () {}, icon: Icon(Icons.list)),
-      title: Text("Recettes ccnb".toUpperCase()),
+      // Icône décorative à gauche (Leading)
+      leading: IconButton(onPressed: () {}, icon: const Icon(Icons.restaurant)),
+      // Titre en majuscules avec style gras
+      title: Text(
+        "Recettes ccnb".toUpperCase(),
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
       actions: [
+        // Bouton d'action pour ouvrir le formulaire d'ajout
         IconButton(
           onPressed: onPressed,
-          icon: Icon(Icons.add_circle,color: Colors.white,),
+          icon: const Icon(Icons.add_circle),
           tooltip: 'Ajouter recette',
         ),
       ],
     );
   }
 
+  // Définit la taille de l'AppBar. Ici, on force une hauteur de 80.0
   @override
-  // TODO: implement preferredSize
-  Size get preferredSize => const Size.fromHeight(80.00); //kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(80.00);
 
-  @override
-  // TODO: implement child
-  Widget get child => throw UnimplementedError();
+
 }
